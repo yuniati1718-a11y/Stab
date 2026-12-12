@@ -1,0 +1,30 @@
+# Workflow terpisah: taruh di repo lain di .github/workflows/build-apk.yml
+# Jalankan manual dari tab Actions dan isi nama repo proyek (mis. username/stabcam)
+name: Build APK
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: "Repo proyek (owner/nama)"
+        required: true
+      ref:
+        description: "Branch"
+        default: main
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repo }}
+          ref: ${{ inputs.ref }}
+          # untuk repo private, tambahkan: token: ${{ secrets.PROJECT_PAT }}
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StabCam-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
