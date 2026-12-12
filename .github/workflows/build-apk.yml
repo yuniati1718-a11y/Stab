@@ -1,5 +1,5 @@
 # Taruh di repo proyek: .github/workflows/build-apk.yml
-# Otomatis jalan setiap ada upload/push, bisa juga dijalankan manual.
+# Otomatis mengekstrak .zip / .7z di repo, lalu mencari folder proyek Gradle.
 name: Build APK
 on:
   push:
@@ -9,12 +9,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Ekstrak arsip dan cari proyek
+        run: |
+          for z in *.zip; do [ -f "$z" ] && unzip -oq "$z" -d "ex_$z"; done
+          for s in *.7z;  do [ -f "$s" ] && 7z x -y -o"ex_$s" "$s" >/dev/null; done
+          F=$(find . -name settings.gradle.kts -not -path './.git/*' | head -n1)
+          if [ -z "$F" ]; then echo "settings.gradle.kts tidak ditemukan"; ls -R | head -60; exit 1; fi
+          echo "PROJECT_DIR=$(dirname "$F")" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.7 }
       - run: gradle assembleDebug --no-daemon
+        working-directory: ${{ env.PROJECT_DIR }}
       - uses: actions/upload-artifact@v4
         with:
           name: StabCam-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
